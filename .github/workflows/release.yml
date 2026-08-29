@@ -1,0 +1,48 @@
+name: release
+
+# Bu workflow qachon ishga tushadi:
+# faqat "v" bilan boshlanadigan tag push qilinganda (masalan v0.1.0, v1.2.3)
+# Bu — versiya chiqarish qoidasi: kodni o'zgartirgansiz deb har safar emas,
+# faqat "tayyor versiya"ni e'lon qilmoqchi bo'lganingizda tag qo'yasiz.
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      # 1) Repodagi kodni ishchi muhitga ko'chirib oladi
+      - name: Kodni olish
+        uses: actions/checkout@v4
+
+      # 2) Go compilerini o'rnatadi
+      - name: Go o'rnatish
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+
+      # 3) Har bir platforma uchun binary yasaydi.
+      # Bu xuddi siz terminalda GOOS/GOARCH bilan qilgan ishning aynan o'zi,
+      # faqat endi bu GitHub serverida avtomatik bajariladi.
+      - name: Barcha platformalar uchun build
+        run: |
+          mkdir -p dist
+          build() {
+            GOOS=$1 GOARCH=$2 go build -o "dist/novda-$1-$2$3" .
+          }
+          build linux   amd64 ""
+          build linux   arm64 ""
+          build darwin  amd64 ""
+          build darwin  arm64 ""
+          build windows amd64 ".exe"
+
+      # 4) Yasalgan barcha binary'larni GitHub Release sahifasiga
+      # ilova (asset) sifatida yuklaydi — install.sh aynan shu yerdan yuklab oladi
+      - name: Release yaratish va fayllarni yuklash
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
